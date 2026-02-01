@@ -21,10 +21,12 @@
     You’re offline. News may be stale; launching still works.
   </div>
 
-  <div id="updateBanner" class="update-banner" style="display:none;">
+<div id="updateBanner" class="update-banner" style="display:none;">
   <span id="updateText">Launcher update available</span>
   <button id="btnUpdate" class="accent">Update</button>
 </div>
+
+<div id="gameTabs" class="tabs" style="display:none;"></div>
 
 <div id="setupCard" class="setup-card" style="display:none;">
   <h2>Set up your game</h2>
@@ -75,5 +77,11 @@
   </div>
 
   <div id="appVersion" class="app-version">v0.0.0</div>
+  <div id="patchOverlay" class="patch-overlay" style="display:none;">
+    <div class="patch-overlay-card">
+      <div class="patch-overlay-spinner"></div>
+      <div class="patch-overlay-text">Checking patch info…</div>
+    </div>
+  </div>
   <script src="renderer.js"></script>
 </body>

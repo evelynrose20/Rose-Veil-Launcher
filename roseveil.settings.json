@@ -24,13 +24,55 @@
   "mods": {
     "subdir": "Mods"            
   },
-    "dev": {
+  "games": [
+    {
+      "id": "wip",
+      "name": "WIP Project",
+      "logoPath": "assets/logo.png",
+      "exe": {
+        "name": "The Beekeeper.exe",
+        "sha256Whitelist": []
+      },
+      "news": {
+        "url": "https://raw.githubusercontent.com/Cynthia-Dev0012/Patching-test/main/news.json",
+        "timeoutMs": 12000
+      },
+      "patch": {
+        "manifestUrl": "https://raw.githubusercontent.com/Cynthia-Dev0012/Patching-test/main/nsfw_manifest.json",
+        "destSubdir": "DLC/nsfw"
+      },
+      "mods": {
+        "subdir": "Mods"
+      }
+    },
+    {
+      "id": "oil",
+      "name": "Oil & Influence",
+      "logoPath": "assets/logo.png",
+      "exe": {
+        "name": "Oil & Influence.exe",
+        "sha256Whitelist": []
+      },
+      "news": {
+        "url": "https://raw.githubusercontent.com/evelynrose20/Patching-test/refs/heads/main/oilnews.json",
+        "timeoutMs": 12000
+      },
+      "patch": {
+        "manifestUrl": "https://raw.githubusercontent.com/evelynrose20/Patching-test/refs/heads/main/Oilnsfw_manifest.json",
+        "destSubdir": "DLC/nsfw"
+      },
+      "mods": {
+        "subdir": "Mods"
+      }
+    }
+  ],
+  "dev": {
     "skipChecksum": true
   },
 
   "window": {
-    "width": 860,
-    "height": 600,
+    "width": 886,
+    "height": 618,
     "resizable": false
   }
 }

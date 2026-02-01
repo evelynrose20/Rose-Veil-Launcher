@@ -1,5 +1,6 @@
 // main.js — Rose Veil Launcher (cleaned)
-const { app, BrowserWindow, ipcMain, dialog, net, shell } = require('electron');
+const { app, BrowserWindow, ipcMain, dialog, net, shell, crashReporter } = require('electron');
+const { autoUpdater } = require('electron-updater');
 const path = require('path');
 const fs = require('fs');
 const crypto = require('crypto');
@@ -8,6 +9,13 @@ const { spawn } = require('child_process');
 // global safety logs
 process.on('uncaughtException', (e) => console.error('[uncaughtException]', e));
 process.on('unhandledRejection', (e) => console.error('[unhandledRejection]', e));
+
+// start crash reporter early so crashpad handler is available
+try {
+  crashReporter.start({ submitURL: '', uploadToServer: false });
+} catch (e) {
+  console.warn('[crashReporter] failed to start:', e);
+}
 
 // ---------- SETTINGS LOADER ----------
 function deepMerge(a, b) {
@@ -49,6 +57,21 @@ function loadSettings() {
 
 const settings = loadSettings();
 
+function getGamesFromSettings() {
+  if (Array.isArray(settings.games) && settings.games.length) return settings.games;
+  return [{
+    id: 'default',
+    name: settings.appTitle || 'Game',
+    exe: settings.exe,
+    news: settings.news,
+    patch: settings.patch,
+    mods: settings.mods
+  }];
+}
+
+const GAMES = getGamesFromSettings();
+const DEFAULT_GAME_ID = GAMES[0]?.id || 'default';
+
 // ----- SINGLE INSTANCE LOCK -----
 if (!app.requestSingleInstanceLock()) {
   app.quit();
@@ -63,7 +86,6 @@ if (!app.requestSingleInstanceLock()) {
 const CONFIG_PATH       = path.join(app.getPath('userData'), 'config.json');
 const NEWS_CACHE_PATH   = path.join(app.getPath('userData'), 'news_cache.json');
 
-const LAUNCHER_UPDATE_URL = settings.launcher?.updateManifestUrl || "";
 const MODS_SUBDIR         = settings.mods?.subdir || "Mods";
 
 // ---------- WINDOW ----------
@@ -88,21 +110,65 @@ function createWindow() {
 }
 
 app.whenReady().then(() => {
+  if (app.isPackaged) {
+    autoUpdater.autoDownload = false;
+    autoUpdater.on('error', (e) => console.warn('[autoUpdater]', e));
+    autoUpdater.on('update-downloaded', (info) => {
+      const wins = BrowserWindow.getAllWindows();
+      wins.forEach(w => w.webContents.send('update:downloaded', info));
+    });
+  }
   createWindow();
   app.on('activate', () => { if (BrowserWindow.getAllWindows().length === 0) createWindow(); });
 });
 app.on('window-all-closed', () => app.quit());
 
 // ---------- HELPERS ----------
+function normalizeConfig(raw) {
+  const cfg = raw && typeof raw === 'object' ? { ...raw } : {};
+  if (!cfg.exePaths) cfg.exePaths = {};
+  if (cfg.exePath && !cfg.exePaths[DEFAULT_GAME_ID]) {
+    cfg.exePaths[DEFAULT_GAME_ID] = cfg.exePath;
+    delete cfg.exePath;
+  }
+  if (!cfg.activeGameId) cfg.activeGameId = DEFAULT_GAME_ID;
+  return cfg;
+}
 function readConfig() {
-  try { return JSON.parse(fs.readFileSync(CONFIG_PATH, 'utf-8')); }
-  catch { return { exePath: "" }; }
+  try { return normalizeConfig(JSON.parse(fs.readFileSync(CONFIG_PATH, 'utf-8'))); }
+  catch { return normalizeConfig({}); }
 }
 function writeConfig(data) {
   const merged = { ...readConfig(), ...data };
+  const normalized = normalizeConfig(merged);
   fs.mkdirSync(path.dirname(CONFIG_PATH), { recursive: true });
-  fs.writeFileSync(CONFIG_PATH, JSON.stringify(merged, null, 2), 'utf-8');
-  return merged;
+  fs.writeFileSync(CONFIG_PATH, JSON.stringify(normalized, null, 2), 'utf-8');
+  return normalized;
+}
+
+function getActiveGameId() {
+  const cfg = readConfig();
+  return cfg.activeGameId || DEFAULT_GAME_ID;
+}
+function getGameById(id) {
+  return GAMES.find(g => g.id === id) || GAMES[0];
+}
+function getActiveGame() {
+  return getGameById(getActiveGameId());
+}
+function setActiveGameId(id) {
+  if (!id) return readConfig();
+  return writeConfig({ activeGameId: id });
+}
+function getExePathForGame(id) {
+  const cfg = readConfig();
+  return cfg.exePaths?.[id] || '';
+}
+function setExePathForGame(id, exePath) {
+  const cfg = readConfig();
+  const exePaths = { ...(cfg.exePaths || {}) };
+  exePaths[id] = exePath;
+  return writeConfig({ exePaths });
 }
 
 function fileSha256Sync(p) {
@@ -110,35 +176,46 @@ function fileSha256Sync(p) {
   h.update(fs.readFileSync(p));
   return h.digest('hex');
 }
-function isValidExe(p) {
+function isValidExe(p, game = getActiveGame()) {
   if (!p || !fs.existsSync(p)) return false;
-  if (path.basename(p) !== settings.exe.name) return false;
-  const wl = settings.exe.sha256Whitelist || [];
+  const expected = String(game.exe?.name || '').trim();
+  if (expected) {
+    const got = path.basename(p);
+    if (got.toLowerCase() !== expected.toLowerCase()) return false;
+  }
+  const wl = game.exe?.sha256Whitelist || [];
   if (wl.length === 0) return true;
   try { return wl.includes(fileSha256Sync(p).toLowerCase()); }
   catch { return false; }
 }
 async function promptForExe(win) {
+  const game = getActiveGame();
   const { canceled, filePaths } = await dialog.showOpenDialog(win || BrowserWindow.getFocusedWindow(), {
-    title: `Select ${settings.exe.name}`,
+    title: `Select ${game.exe?.name || 'Game EXE'}`,
     properties: ['openFile'],
     filters: [{ name: 'Windows Executable', extensions: ['exe'] }]
   });
   const chosen = (!canceled && filePaths && filePaths[0]) ? filePaths[0] : null;
-  if (chosen && isValidExe(chosen)) {
-    writeConfig({ exePath: chosen });
+  if (chosen && isValidExe(chosen, game)) {
+    setExePathForGame(game.id, chosen);
     return { ok: true, exePath: chosen };
   }
-  return { ok: false, error: chosen ? "Selected EXE is not valid." : "No file chosen." };
+  if (!chosen) return { ok: false, error: "No file chosen." };
+  const expected = String(game.exe?.name || '').trim();
+  const got = path.basename(chosen);
+  const reason = expected ? `Expected "${expected}", got "${got}".` : "EXE name not configured.";
+  return { ok: false, error: `Selected EXE is not valid. ${reason}` };
 }
 function ensureExeOrPrompt() {
-  const cfg = readConfig();
-  if (isValidExe(cfg.exePath)) return { ok: true, exePath: cfg.exePath };
+  const game = getActiveGame();
+  const exePath = getExePathForGame(game.id);
+  if (isValidExe(exePath, game)) return { ok: true, exePath };
   return { ok: false };
 }
 function getExeStatus() {
-  const cfg = readConfig();
-  return { ok: isValidExe(cfg.exePath), exePath: cfg.exePath || "" };
+  const game = getActiveGame();
+  const exePath = getExePathForGame(game.id);
+  return { ok: isValidExe(exePath, game), exePath: exePath || "" };
 }
 function isGameRunningByPath(exePath) {
   return new Promise((resolve) => {
@@ -206,14 +283,21 @@ async function httpGetJsonRetry(url, tries=3, headers={}) {
 }
 
 // news cache helpers
-function readNewsCache() {
-  try { return JSON.parse(fs.readFileSync(NEWS_CACHE_PATH,'utf-8')); }
+function newsCachePath(url) {
+  if (!url) return NEWS_CACHE_PATH;
+  const h = crypto.createHash('sha1').update(String(url)).digest('hex');
+  return path.join(app.getPath('userData'), `news_cache_${h}.json`);
+}
+function readNewsCache(url) {
+  const p = newsCachePath(url);
+  try { return JSON.parse(fs.readFileSync(p,'utf-8')); }
   catch { return { etag:null, body:null, ts:0 }; }
 }
-function writeNewsCache(obj) {
+function writeNewsCache(url, obj) {
   try {
-    fs.mkdirSync(path.dirname(NEWS_CACHE_PATH), { recursive: true });
-    fs.writeFileSync(NEWS_CACHE_PATH, JSON.stringify(obj,null,2),'utf-8');
+    const p = newsCachePath(url);
+    fs.mkdirSync(path.dirname(p), { recursive: true });
+    fs.writeFileSync(p, JSON.stringify(obj,null,2),'utf-8');
   } catch (e) { console.warn('[news cache] write failed:', e); }
 }
 
@@ -270,10 +354,17 @@ async function expandZipPowershell(zipPath, destDir) {
 
 function getInstalledPatchInfo() {
   try {
-    const exeDir = path.dirname(readConfig().exePath);
-    const installedPath = path.join(exeDir, settings.patch.destSubdir, 'installed.json');
+    const game = getActiveGame();
+    const exePath = getExePathForGame(game.id);
+    if (!exePath) return null;
+    const exeDir = path.dirname(exePath);
+    const subdir = game.patch?.destSubdir || settings.patch.destSubdir;
+    const onPath = path.join(exeDir, subdir);
+    const offPath = onPath.replace(/nsfw$/,'nsfw.disabled');
+    const installedPath = path.join(onPath, 'installed.json');
     if (!fs.existsSync(installedPath)) return null;
-    return JSON.parse(fs.readFileSync(installedPath, 'utf-8'));
+    const data = JSON.parse(fs.readFileSync(installedPath, 'utf-8'));
+    return { ...data, enabled: fs.existsSync(onPath) && !fs.existsSync(offPath) };
   } catch { return null; }
 }
 async function verifyInstalled(manifest, destDir) {
@@ -300,7 +391,11 @@ function cmpSemver(a, b) {
 // ---------- IPC: App Info & Window ----------
 ipcMain.handle('app:title', () => settings.appTitle);
 ipcMain.handle('app:version', () => app.getVersion());
-ipcMain.handle('logo:path', () => path.join(__dirname, settings.logoPath));
+ipcMain.handle('logo:path', () => {
+  const game = getActiveGame();
+  const lp = game.logoPath || settings.logoPath;
+  return path.join(__dirname, lp);
+});
 ipcMain.handle('win:minimize', () => { const w = BrowserWindow.getFocusedWindow(); if (w) w.minimize(); });
 ipcMain.handle('win:close', () => { const w = BrowserWindow.getFocusedWindow(); if (w) w.close(); });
 
@@ -313,15 +408,31 @@ ipcMain.handle('settings:get', () => ({
   patch: { destSubdir: settings.patch?.destSubdir || "" },
   mods: { subdir: settings.mods?.subdir || "Mods" }
 }));
+ipcMain.handle('games:list', () => GAMES.map(g => ({
+  id: g.id,
+  name: g.name,
+  hasNews: !!g.news?.url,
+  hasPatch: !!g.patch?.manifestUrl
+})));
+ipcMain.handle('games:active', () => {
+  const game = getActiveGame();
+  return { id: game.id, name: game.name };
+});
+ipcMain.handle('games:set', (_e, id) => {
+  const game = getGameById(id);
+  setActiveGameId(game.id);
+  return { ok: true, id: game.id, name: game.name };
+});
 ipcMain.handle('exe:status', () => getExeStatus());
 ipcMain.handle('exe:choose', async () => await promptForExe());
 
 // ---------- IPC: News (ETag + cache + real offline detection) ----------
 ipcMain.handle('news:fetch', async () => {
-  const url = settings.news.url;
+  const game = getActiveGame();
+  const url = game.news?.url;
   if (!url) return { ok:false, error:'NEWS_URL not set' };
 
-  const cache = readNewsCache();
+  const cache = readNewsCache(url);
 
   try {
     const bodyBuf = await new Promise((resolve, reject) => {
@@ -342,7 +453,7 @@ ipcMain.handle('news:fetch', async () => {
             return reject(new Error('HTTP 304 with no cache body'));
           }
           if (status < 200 || status >= 300) return reject(new Error(`HTTP ${status}: ${buf.toString('utf-8').slice(0,150)}…`));
-          if (etag) writeNewsCache({ etag, body: buf.toString('utf-8'), ts: Date.now() });
+          if (etag) writeNewsCache(url, { etag, body: buf.toString('utf-8'), ts: Date.now() });
           resolve(buf);
         });
       });
@@ -357,7 +468,7 @@ ipcMain.handle('news:fetch', async () => {
   } catch (e) {
     if (cache.body) {
       try {
-        const j = safeParseJSONLabeled(cache.body, `cache:${settings.news.url}`);
+        const j = safeParseJSONLabeled(cache.body, `cache:${url}`);
         const items = Array.isArray(j) ? j : (j.items || []);
         return { ok:true, items, offline:true, cached:true };
       } catch {}
@@ -389,40 +500,41 @@ ipcMain.handle('game:launch', async () => {
 
 // ---------- IPC: Launcher Update ----------
 ipcMain.handle('update:check', async () => {
-  if (!LAUNCHER_UPDATE_URL) return { ok:false, reason:'no-url' };
+  if (!app.isPackaged) return { ok:false, reason:'not-packaged' };
   try {
-    const m = await httpGetJsonRetry(LAUNCHER_UPDATE_URL, 2, { 'User-Agent':'RoseVeilLauncher/1.0','Accept':'application/json' });
+    const res = await autoUpdater.checkForUpdates();
+    const info = res?.updateInfo;
     const current = app.getVersion();
-    const newer = cmpSemver(m.version, current) > 0;
-    return { ok:true, newer, latest:m.version, url:m.url, sha256:m.sha256||null, current };
+    const latest = info?.version || current;
+    const newer = cmpSemver(latest, current) > 0;
+    return { ok:true, newer, latest, current };
   } catch (e) {
     return { ok:false, error:String(e) };
   }
 });
-ipcMain.handle('update:start', async (_e, { url, sha256 }) => {
-  if (!url) return { ok:false, error:'No URL' };
-  const tmp = path.join(app.getPath('temp'), 'rvlauncher_update.bin');
-  try { fs.unlinkSync(tmp); } catch {}
+ipcMain.handle('update:start', async () => {
+  if (!app.isPackaged) return { ok:false, reason:'not-packaged' };
   try {
-    const dl = await downloadResumable(url, tmp);
-    if (!settings.dev?.skipChecksum && sha256) {
-      const got = fileSha256Sync(tmp).toLowerCase();
-      if (got !== String(sha256).toLowerCase()) return { ok:false, error:'Installer checksum mismatch' };
-    }
-    const child = spawn(tmp, [], { detached:true, stdio:'ignore' });
-    child.unref(); setTimeout(() => app.quit(), 250);
+    await autoUpdater.downloadUpdate();
     return { ok:true };
   } catch (e) {
     return { ok:false, error:String(e) };
   }
 });
+ipcMain.handle('update:install', async () => {
+  if (!app.isPackaged) return { ok:false, reason:'not-packaged' };
+  autoUpdater.quitAndInstall();
+  return { ok:true };
+});
 
 // ---------- IPC: Mods (Open Folder only) ----------
 function getModsDir() {
+  const game = getActiveGame();
   const st = getExeStatus();
   if (!st.ok) return null;
   const exeDir = path.dirname(st.exePath);
-  return path.join(exeDir, MODS_SUBDIR);
+  const subdir = game.mods?.subdir || MODS_SUBDIR;
+  return path.join(exeDir, subdir);
 }
 ipcMain.handle('mods:open', async () => {
   const dir = getModsDir();
@@ -436,16 +548,18 @@ ipcMain.handle('mods:open', async () => {
 ipcMain.on('patch:start', async (evt) => {
   const send = (ch, p) => evt.sender.send(ch, p);
   try {
+    const game = getActiveGame();
+    if (!game.patch?.manifestUrl) throw new Error('Patch manifest URL not set');
     send('patch:status', { phase:'manifest', message:'Fetching manifest…' });
-    const manifest = await httpGetJsonRetry(settings.patch.manifestUrl, 3);
+    const manifest = await httpGetJsonRetry(game.patch.manifestUrl, 3);
 
-    const cfg = readConfig();
-    if (!isValidExe(cfg.exePath)) {
+    const exePath = getExePathForGame(game.id);
+    if (!isValidExe(exePath, game)) {
       const prompt = await promptForExe();
       if (!prompt.ok) throw new Error(prompt.error || "Game EXE not set.");
     }
-    const exeDir = path.dirname(readConfig().exePath);
-    const destDir = path.join(exeDir, settings.patch.destSubdir);
+    const exeDir = path.dirname(getExePathForGame(game.id));
+    const destDir = path.join(exeDir, game.patch?.destSubdir || settings.patch.destSubdir);
 
     const tmpZip = path.join(app.getPath('temp'), `nsfw_${manifest.version}.zip`);
     try { fs.unlinkSync(tmpZip); } catch {}
@@ -484,9 +598,11 @@ ipcMain.on('patch:start', async (evt) => {
 ipcMain.on('patch:verify', async (evt) => {
   const send = (ch,p)=>evt.sender.send(ch,p);
   try {
-    const manifest = await httpGetJsonRetry(settings.patch.manifestUrl, 3);
-    const exeDir = path.dirname(readConfig().exePath);
-    const destDir = path.join(exeDir, settings.patch.destSubdir);
+    const game = getActiveGame();
+    if (!game.patch?.manifestUrl) throw new Error('Patch manifest URL not set');
+    const manifest = await httpGetJsonRetry(game.patch.manifestUrl, 3);
+    const exeDir = path.dirname(getExePathForGame(game.id));
+    const destDir = path.join(exeDir, game.patch?.destSubdir || settings.patch.destSubdir);
 
     const bad = await verifyInstalled(manifest, destDir);
     if (bad.length === 0) return send('patch:verify:done', { ok:true, repaired:false, issues:0 });
@@ -509,10 +625,11 @@ ipcMain.on('patch:verify', async (evt) => {
 
 // ---------- IPC: NSFW toggle/uninstall ----------
 ipcMain.handle('nsfw:toggle', async (_e, enable) => {
-  const exePath = readConfig().exePath;
-  if (!isValidExe(exePath)) return { ok:false, error:'Game EXE not set' };
+  const game = getActiveGame();
+  const exePath = getExePathForGame(game.id);
+  if (!isValidExe(exePath, game)) return { ok:false, error:'Game EXE not set' };
   const exeDir = path.dirname(exePath);
-  const onPath = path.join(exeDir, settings.patch.destSubdir);
+  const onPath = path.join(exeDir, game.patch?.destSubdir || settings.patch.destSubdir);
   const offPath = onPath.replace(/nsfw$/,'nsfw.disabled');
 
   try {
@@ -525,10 +642,11 @@ ipcMain.handle('nsfw:toggle', async (_e, enable) => {
   } catch(e){ return { ok:false, error:String(e) }; }
 });
 ipcMain.handle('nsfw:uninstall', async () => {
-  const exePath = readConfig().exePath;
-  if (!isValidExe(exePath)) return { ok:false, error:'Game EXE not set' };
+  const game = getActiveGame();
+  const exePath = getExePathForGame(game.id);
+  if (!isValidExe(exePath, game)) return { ok:false, error:'Game EXE not set' };
   const exeDir = path.dirname(exePath);
-  const onPath = path.join(exeDir, settings.patch.destSubdir);
+  const onPath = path.join(exeDir, game.patch?.destSubdir || settings.patch.destSubdir);
   const offPath = onPath.replace(/nsfw$/,'nsfw.disabled');
   const target = fs.existsSync(onPath) ? onPath : (fs.existsSync(offPath) ? offPath : null);
   if (!target) return { ok:true };
@@ -544,11 +662,13 @@ ipcMain.handle('nsfw:uninstall', async () => {
 // ---------- IPC: Patch versions badge ----------
 ipcMain.handle('patch:versions', async () => {
   try {
-    const manifest = await httpGetJsonRetry(settings.patch.manifestUrl, 3);
+    const game = getActiveGame();
+    if (!game.patch?.manifestUrl) return { ok:false, error:'Patch manifest URL not set', installedVersion: null };
+    const manifest = await httpGetJsonRetry(game.patch.manifestUrl, 3);
     const installed = getInstalledPatchInfo();
-    return { ok:true, manifestVersion: manifest.version || null, installedVersion: installed?.version || null };
+    return { ok:true, manifestVersion: manifest.version || null, installedVersion: installed?.version || null, enabled: installed?.enabled };
   } catch (e) {
     const installed = getInstalledPatchInfo();
-    return { ok:false, error:String(e), installedVersion: installed?.version || null };
+    return { ok:false, error:String(e), installedVersion: installed?.version || null, enabled: installed?.enabled };
   }
 });

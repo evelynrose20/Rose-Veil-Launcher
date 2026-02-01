@@ -7,6 +7,7 @@
 *::-webkit-scrollbar{ width:0; height:0; display:none; }
 html,body{ height:100%; margin:0; background:var(--bg); color:var(--text);
   font-family:ui-sans-serif,system-ui,Segoe UI,Roboto,Helvetica,Arial; overflow:hidden; }
+body{ display:flex; flex-direction:column; }
 
 /* Titlebar */
 .titlebar{
@@ -48,6 +49,20 @@ html,body{ height:100%; margin:0; background:var(--bg); color:var(--text);
   padding:6px 12px; font-size:12px;
 }
 
+.tabs{
+  display:flex; gap:8px; padding:8px 12px;
+  border-bottom:1px solid var(--border); background:#141722;
+}
+.tab-btn{
+  border:1px solid var(--border); background:var(--panel2); color:var(--text);
+  padding:6px 10px; border-radius:999px; font-size:12px; cursor:pointer;
+}
+.tab-btn:hover{ border-color:#3a4158; }
+.tab-btn.active{
+  background:linear-gradient(180deg,var(--primary1),#0000);
+  border-color:var(--primaryB);
+}
+
 button.ghost{
   background:transparent; border-color:var(--border); width:auto;
 }
@@ -57,8 +72,12 @@ button.danger{
 .nsfw-controls{ margin-top:12px; display:flex; gap:8px; }
 
 .app{
-  display:grid; grid-template-columns: 360px 1fr; gap:16px; padding:18px; height:calc(100% - 36px);
+  display:grid; grid-template-columns: 360px 1fr; gap:16px; padding:18px;
+  flex:1; min-height:0;
 }
+.setup-active .app{ filter: blur(2px); }
+.setup-active .app{ pointer-events:none; }
+.setup-active .setup-card{ pointer-events:auto; }
 .left, .right{
   background:var(--panel); border:1px solid var(--border); border-radius:var(--radius);
   box-shadow:var(--shadow); padding:14px; height:100%;
@@ -69,6 +88,21 @@ button.danger{
   border:1px solid var(--border); border-radius:12px; padding:14px; height:220px;
 }
 .logo{ max-width:100%; max-height:180px; object-fit:contain; }
+.patch-overlay{
+  position:fixed; inset:0; background:rgba(10,12,18,0.65);
+  display:flex; align-items:center; justify-content:center; z-index:60;
+}
+.patch-overlay-card{
+  background:var(--panel2); border:1px solid var(--border); border-radius:14px;
+  padding:20px 24px; text-align:center; box-shadow:var(--shadow);
+  display:flex; flex-direction:column; gap:10px; align-items:center;
+}
+.patch-overlay-spinner{
+  width:42px; height:42px; border:4px solid #2c3142; border-top-color:#7fb0ff;
+  border-radius:50%; animation: spin 0.9s linear infinite;
+}
+.patch-overlay-text{ color:var(--muted); font-size:13px; }
+@keyframes spin { to { transform: rotate(360deg); } }
 
 .version-badge{
   position:absolute; right:10px; bottom:10px; font-size:12px; color:#b7f7c0;
@@ -121,5 +155,6 @@ button.accent{ background:linear-gradient(180deg,var(--accent1),#0000); border-c
   background:var(--panel2); border:1px solid var(--border); border-radius:12px;
   display:flex; flex-direction:column; align-items:center; justify-content:center;
   box-shadow:var(--shadow); text-align:center; gap:10px;
+  z-index: 50;
 }
 .setup-card h2{ margin:0; }

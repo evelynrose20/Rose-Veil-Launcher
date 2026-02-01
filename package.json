@@ -3,6 +3,26 @@
   "version": "1.9.0",
   "main": "main.js",
   "private": true,
-  "scripts": { "start": "electron ." },
-  "dependencies": { "electron": "^31.2.0" }
+  "scripts": {
+    "start": "electron .",
+    "dist": "electron-builder"
+  },
+  "dependencies": {
+    "electron-updater": "^6.3.0"
+  },
+  "devDependencies": {
+    "electron": "^39.2.7",
+    "electron-builder": "^26.7.0"
+  },
+  "build": {
+    "appId": "com.roseveil.launcher",
+    "productName": "Rose Veil Launcher",
+    "publish": [
+      {
+        "provider": "github",
+        "owner": "evelynrose20",
+        "repo": "Rose-Veil-Launcher"
+      }
+    ]
+  }
 }

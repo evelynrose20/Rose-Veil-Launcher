@@ -1,0 +1,11 @@
+directories:
+  output: dist
+  buildResources: build
+appId: com.roseveil.launcher
+productName: Rose Veil Launcher
+publish:
+  - provider: github
+    owner: evelynrose20
+    repo: Rose-Veil-Launcher
+files: []
+electronVersion: 39.4.0

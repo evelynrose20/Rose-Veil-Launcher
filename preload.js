@@ -18,9 +18,14 @@ contextBridge.exposeInMainWorld('api', {
 exeChoose: () => ipcRenderer.invoke('exe:choose'),
 
 updateCheck: () => ipcRenderer.invoke('update:check'),
-updateStart: (payload) => ipcRenderer.invoke('update:start', payload),
+updateStart: () => ipcRenderer.invoke('update:start'),
+updateInstall: () => ipcRenderer.invoke('update:install'),
+onUpdateDownloaded: (cb) => ipcRenderer.on('update:downloaded', (_e, d) => cb(d)),
 
   getSettings: () => ipcRenderer.invoke('settings:get'),
+  gamesList: () => ipcRenderer.invoke('games:list'),
+  gamesActive: () => ipcRenderer.invoke('games:active'),
+  gamesSet: (id) => ipcRenderer.invoke('games:set', id),
 
 
 modsOpen: () => ipcRenderer.invoke('mods:open'),
