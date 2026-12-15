@@ -22,6 +22,11 @@ Write-Host "Local installer ready: $installer"
 if (!$publish) { exit 0 }
 Assert-NewTag $tag
 $release=New-DraftRelease $tag "Nocturne $version" 'Nocturne Windows launcher update.'
-foreach($file in @($installer,"$installer.blockmap",'dist/latest.yml')) { Send-ReleaseAsset $release $file | Out-Null }
+$list=Join-Path $env:TEMP ([Guid]::NewGuid().ToString()+'.json')
+try {
+ @($installer,"$installer.blockmap",'dist/latest.yml') | ConvertTo-Json | Set-Content -LiteralPath $list -Encoding UTF8
+ $env:NOCTURNE_UPLOAD_TOKEN=$script:ReleaseHeaders.Authorization.Substring(7)
+ Invoke-Checked node @('scripts/upload-assets.cjs',[string]$release.id,$list)
+} finally { Remove-Item Env:NOCTURNE_UPLOAD_TOKEN -ErrorAction SilentlyContinue; Remove-Item -LiteralPath $list -ErrorAction SilentlyContinue }
 Publish-Release $release $true | Out-Null
 Write-Host "Nocturne $version published. No CLI or GitHub Actions required."
