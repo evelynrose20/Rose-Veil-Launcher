@@ -97,7 +97,7 @@ async function liveRefresh(){
  refreshingNews=true;$('refresh-news').disabled=true;
  try{
   const v=await api.call('live-content');if(!v.ok)throw Error(v.error||'Live news unavailable');
-  feeds={events:v.events||[],notices:v.mail||[],news:v.news||[]};hasLiveNews=true;
+  feeds={events:v.events||[],notices:v.notices||[],news:v.news||[]};hasLiveNews=true;
   promoClockOffset=Number.isFinite(v.serverTime)?v.serverTime-Date.now():0;renderFeed();
   const banner=v.banners[0],promo=$('promotion');promoEnd=banner?.end||0;promo.hidden=!banner;promo.textContent=banner?.title||'';
   $('news-feature').hidden=!banner;$('news-feature-title').textContent=banner?.title||'';$('news-feature-copy').textContent=banner?.body||'';
