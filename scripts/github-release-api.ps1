@@ -61,26 +61,10 @@ function Send-ReleaseAsset($Release,$File,[string]$Name='') {
  if (!$Name) {$Name=$item.Name}
  $encoded=[Uri]::EscapeDataString($Name)
  $releaseId=[string]$Release.id
- if ($releaseId -notmatch '^\d+
- Write-Host "Uploading $Name ($([Math]::Round($item.Length/1MB,2)) MiB)"
- try { $asset=Invoke-RestMethod -Uri $uri -Method Post -Headers $script:ReleaseHeaders -ContentType 'application/octet-stream' -InFile $item.FullName -TimeoutSec 1800 -ErrorAction Stop } catch { throw "Upload failed for $Name. Draft retained. $($_.Exception.Message) $($_.ErrorDetails.Message)" }
- if ($asset.state -ne 'uploaded' -or [long]$asset.size -ne $item.Length) { throw "Upload verification failed for $Name." }
- return $asset
-}
-function Update-DominionFeed($Manifest) {
- $feed=Get-Release 'dominion-current'
- if (!$feed) { $feed=New-DraftRelease 'dominion-current' 'Dominion update feed' 'Nocturne game manifest.';Send-ReleaseAsset $feed $Manifest | Out-Null;Publish-Release $feed $false | Out-Null;return }
- # Upload and verify replacement before removing old manifest; minimize the feed gap.
- $tempName='dominion-manifest-'+[Guid]::NewGuid().ToString('N')+'.json'
- $new=Send-ReleaseAsset $feed $Manifest $tempName
- $old=@($feed.assets | Where-Object {$_.name -eq 'dominion-manifest.json'})
- foreach($asset in $old) { Invoke-ReleaseApi DELETE "releases/assets/$($asset.id)" | Out-Null }
- Invoke-ReleaseApi PATCH "releases/assets/$($new.id)" @{name='dominion-manifest.json'} | Out-Null
-}
-) { throw 'Expected exactly one numeric release ID. No upload attempted.' }
+ if ($releaseId -notmatch '^\d+$') { throw 'Expected exactly one numeric release ID.' }
  $uploadBase=([string]$Release.upload_url).Split('{')[0]
  $expectedBase="https://uploads.github.com/repos/$script:ReleaseRepo/releases/$releaseId/assets"
- if ($uploadBase -ne $expectedBase) { throw "Unexpected upload endpoint for release $releaseId. No upload attempted." }
+ if ($uploadBase -ne $expectedBase) { throw "Unexpected upload endpoint for release $releaseId." }
  $uri=$uploadBase+'?name='+$encoded
  Write-Host "Uploading $Name ($([Math]::Round($item.Length/1MB,2)) MiB)"
  try { $asset=Invoke-RestMethod -Uri $uri -Method Post -Headers $script:ReleaseHeaders -ContentType 'application/octet-stream' -InFile $item.FullName -TimeoutSec 1800 -ErrorAction Stop } catch { throw "Upload failed for $Name. Draft retained. $($_.Exception.Message) $($_.ErrorDetails.Message)" }
