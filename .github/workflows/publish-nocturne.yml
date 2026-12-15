@@ -1,0 +1,68 @@
+name: Publish Nocturne installer
+on:
+  workflow_dispatch:
+    inputs:
+      publish:
+        description: Publish installer and updater metadata to public GitHub Releases
+        required: true
+        type: boolean
+        default: false
+permissions:
+  contents: read
+concurrency:
+  group: nocturne-release
+  cancel-in-progress: false
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm ci
+      - run: node --check main.js
+      - run: node --check renderer.js
+      - run: node --check preload.js
+      - run: npm test
+      - run: npm run dist -- --win --publish never
+      - name: Verify updater metadata
+        shell: pwsh
+        run: |
+          if (!(Test-Path dist/latest.yml)) { throw "Missing updater metadata" }
+          if (!(Get-ChildItem dist -Filter '*Setup*.exe')) { throw "Missing installer" }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: nocturne-release
+          path: |
+            dist/*Setup*.exe
+            dist/*.blockmap
+            dist/latest.yml
+          if-no-files-found: error
+  publish:
+    if: inputs.publish
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: nocturne-release
+          path: release
+      - name: Publish launcher update
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          version=$(node -p "require('./package.json').version")
+          [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          tag="v$version"
+          if gh release view "$tag" >/dev/null 2>&1; then
+            echo "Release already exists; increment launcher version."
+            exit 1
+          fi
+          gh release create "$tag" release/* --draft --title "Nocturne $version" --notes "Nocturne Windows launcher update."
+          gh release edit "$tag" --draft=false --latest=true
