@@ -1,0 +1,7 @@
+# Local Windows publishing
+
+GitHub Actions is optional. Install Node.js 22, Git and GitHub CLI (winget install --id GitHub.cli). Sign in with the GitHub account that can publish releases to Rose-Veil-Launcher. No secrets are stored by these scripts; GitHub CLI manages authentication. Existing Git credentials are used for the private source repository.
+
+Run Build-and-Publish-Dominion.bat from the private game repo. Enter a fresh game version and choose y to publish or N for build only. The script exports authored content (not character saves), installs dependencies, runs tests and builds, packages Windows files using the public launcher packager, and publishes immutable versioned assets before advancing dominion-current. Game versions cannot be reused. An interrupted upload may leave a draft release; inspect it before choosing a fresh version. The public feed is not advanced until the versioned release is public. Content export is committed to the private repository only when publishing. No GitHub Actions trigger is needed. The live service still requires its usual restart after code/content changes.
+
+For Nocturne, run Build-and-Publish-Nocturne.bat in the launcher repo. It uses package.json's version, checks updater metadata and installer SHA-512, and publishes the installer, blockmap and latest.yml. Both scripts fail on test/build errors. Existing dependency audit findings are not resolved by local publishing; run npm audit --prefix desktop --audit-level=high separately and review before distribution. Windows runtime verification remains required.
