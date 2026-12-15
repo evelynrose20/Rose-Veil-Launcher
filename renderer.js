@@ -16,7 +16,7 @@ function draw(){
  $('state-dot').classList.toggle('ready',!!state.installed||!!state.available);
  $('game-check-status').textContent=gameChecking?'Checking game updates…':gameError?gameError:state.available?(update?(state.installed?'Game update available: ':'Available: ')+state.available:'Game is up to date'):unavailable?'Awaiting first public release':lastGameCheck?'No release available':'Checking for game updates…';
  const ready=!!launcherInfo.ready, available=!!launcherInfo.available;
- $('launcher-update-status').textContent=action==='launcher-download'?'Downloading launcher update…':ready?'Update ready — restart to install':launcherChecking?'Checking for updates…':launcherError?launcherError:available?'Version '+(launcherInfo.version||'new')+' available':launcherInfo.development?'Development build — updater inactive':lastLauncherCheck?'Up to date':'Checking for updates…';
+ $('launcher-update-status').textContent=action==='launcher-download'?'Downloading launcher update…':ready?'Update ready — restart to install':launcherChecking?'Checking for updates…':launcherError?launcherError:available?'Version '+(launcherInfo.version||'new')+' available':launcherInfo.development?'Development build — updater inactive':lastLauncherCheck?'Up to date · checked '+(launcherInfo.version||state.launcher):'Checking for updates…';
  document.querySelector('.launcher-update-bar').dataset.update=available||ready?'available':'idle';
  for(const id of ['launcher-check','launcher-check-main'])$(id).disabled=busy||launcherChecking;
  for(const id of ['launcher-download','launcher-download-main']){$(id).hidden=!available||ready;$(id).disabled=busy||state.running||launcherChecking}

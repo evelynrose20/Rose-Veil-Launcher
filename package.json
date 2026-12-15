@@ -1,6 +1,6 @@
 {
   "name": "nocturne-launcher",
-  "version": "2.0.5",
+  "version": "2.0.6",
   "main": "main.js",
   "private": true,
   "scripts": {
@@ -36,7 +36,8 @@
       "package.json",
       "game-manager.js",
       "services.json",
-      "service-status.js"
+      "service-status.js",
+      "launcher-update-state.js"
     ]
   }
 }
