@@ -1,65 +1,38 @@
 {
-  "appTitle": "Rose Veil Launcher",
-  "logoPath": "assets/logo.png",
-
+  "appTitle": "Nocturne",
+  "logoPath": "assets/nocturne.svg",
   "exe": {
-    "name": "The Beekeeper.exe",
+    "name": "The Age of Dominion.exe",
     "sha256Whitelist": []
   },
-
   "news": {
-    "url": "https://raw.githubusercontent.com/Cynthia-Dev0012/Patching-test/main/news.json",
+    "url": "",
     "timeoutMs": 12000
   },
-
   "patch": {
-    "manifestUrl": "https://raw.githubusercontent.com/Cynthia-Dev0012/Patching-test/main/nsfw_manifest.json",
-    "destSubdir": "DLC/nsfw"   
-   
+    "manifestUrl": "",
+    "destSubdir": "DLC/nsfw"
   },
-
   "launcher": {
-    "updateManifestUrl": "https://<your-site-or-gh-pages>/launcher_manifest.json"
+    "updateManifestUrl": ""
   },
   "mods": {
-    "subdir": "Mods"            
+    "subdir": "Mods"
   },
   "games": [
     {
-      "id": "wip",
-      "name": "WIP Project",
-      "logoPath": "assets/logo.png",
+      "id": "dominion",
+      "name": "The Age of Dominion",
+      "logoPath": "assets/nocturne.svg",
       "exe": {
-        "name": "The Beekeeper.exe",
+        "name": "The Age of Dominion.exe",
         "sha256Whitelist": []
       },
       "news": {
-        "url": "https://raw.githubusercontent.com/Cynthia-Dev0012/Patching-test/main/news.json",
-        "timeoutMs": 12000
+        "url": ""
       },
       "patch": {
-        "manifestUrl": "https://raw.githubusercontent.com/Cynthia-Dev0012/Patching-test/main/nsfw_manifest.json",
-        "destSubdir": "DLC/nsfw"
-      },
-      "mods": {
-        "subdir": "Mods"
-      }
-    },
-    {
-      "id": "oil",
-      "name": "Oil & Influence",
-      "logoPath": "assets/logo.png",
-      "exe": {
-        "name": "Oil & Influence.exe",
-        "sha256Whitelist": []
-      },
-      "news": {
-        "url": "https://raw.githubusercontent.com/evelynrose20/Patching-test/refs/heads/main/oilnews.json",
-        "timeoutMs": 12000
-      },
-      "patch": {
-        "manifestUrl": "https://raw.githubusercontent.com/evelynrose20/Patching-test/refs/heads/main/Oilnsfw_manifest.json",
-        "destSubdir": "DLC/nsfw"
+        "manifestUrl": ""
       },
       "mods": {
         "subdir": "Mods"
@@ -67,12 +40,11 @@
     }
   ],
   "dev": {
-    "skipChecksum": true
+    "skipChecksum": false
   },
-
   "window": {
-    "width": 886,
-    "height": 618,
-    "resizable": false
+    "width": 1100,
+    "height": 700,
+    "resizable": true
   }
 }
