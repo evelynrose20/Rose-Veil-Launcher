@@ -17,3 +17,5 @@ handle('launcher-download',async()=>{if(job||child)throw Error('Game or update a
 
 handle('minimize',async()=>{win.minimize();return {}});handle('maximize',async()=>{if(win.isMaximized())win.unmaximize();else win.maximize();return {}});handle('close',async()=>{win.close();return {}});
 handle('news',async()=>{const r=await fetch('https://raw.githubusercontent.com/evelynrose20/Rose-Veil-Launcher/main/news.json',{signal:AbortSignal.timeout(10000)});if(!r.ok)throw Error('News unavailable');const data=await r.json();if(!Array.isArray(data))throw Error('Invalid news');return {items:data.slice(0,6).map(v=>({title:String(v.title||'Update').slice(0,120),category:String(v.category||'NEWS').slice(0,30),body:String(v.body||'').slice(0,500)}))}});
+
+handle('service-status',async()=>require('./service-status').serviceStatus());
