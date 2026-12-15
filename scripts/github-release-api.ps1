@@ -32,7 +32,7 @@ function Confirm-ReleaseAccess {
    } else {
      Write-Host 'Use a fine-grained GitHub token with Contents: Read and write for Rose-Veil-Launcher.'
      Write-Host 'Create one at https://github.com/settings/personal-access-tokens/new'
-     $secure=Read-Host 'GitHub release token (hidden)' -AsSecureString
+     if($env:PUBLISHER_UI -eq '1'){if(!$env:PUBLISHER_ENTERED_TOKEN){throw 'Enter a release token in the publisher settings.'};$secure=ConvertTo-SecureString $env:PUBLISHER_ENTERED_TOKEN -AsPlainText -Force;Remove-Item Env:PUBLISHER_ENTERED_TOKEN}else{$secure=Read-Host 'GitHub release token (hidden)' -AsSecureString}
      $ptr=[Runtime.InteropServices.Marshal]::SecureStringToBSTR($secure)
      try {$secret=[Runtime.InteropServices.Marshal]::PtrToStringBSTR($ptr)}finally{[Runtime.InteropServices.Marshal]::ZeroFreeBSTR($ptr)}
      $saveToken=$true

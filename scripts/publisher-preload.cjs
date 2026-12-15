@@ -1,0 +1,1 @@
+const {contextBridge,ipcRenderer}=require('electron');contextBridge.exposeInMainWorld('publisher',{info:()=>ipcRenderer.invoke('publisher:info'),start:options=>ipcRenderer.invoke('publisher:start',options),onLog:cb=>ipcRenderer.on('publisher:log',(_,v)=>cb(v)),onMetric:cb=>ipcRenderer.on('publisher:metric',(_,v)=>cb(v)),onDone:cb=>ipcRenderer.on('publisher:done',(_,v)=>cb(v))});

@@ -10,7 +10,7 @@ $version = & node -p "require('./package.json').version"
 if ($LASTEXITCODE -ne 0 -or $version -notmatch '^\d+\.\d+\.\d+$') { throw 'Invalid launcher version.' }
 $repo = 'evelynrose20/Rose-Veil-Launcher'; $tag = "v$version"
 Write-Host "Nocturne $version"
-$publish = (Read-Host 'Publish publicly after local verification? [y/N]') -match '^[yY]$'
+$publish = if($env:PUBLISHER_UI -eq '1'){$env:PUBLISHER_PUBLIC -eq 'yes'}else{(Read-Host 'Publish publicly after local verification? [y/N]') -match '^[yY]$'}
 if ($publish) { Confirm-ReleaseAccess; Assert-NewTag $tag }
 Invoke-Checked npm.cmd @('ci')
 foreach ($file in @('main.js','renderer.js','preload.js')) { Invoke-Checked node @('--check',$file) }
