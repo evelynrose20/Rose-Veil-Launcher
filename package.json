@@ -1,6 +1,6 @@
 {
   "name": "nocturne-launcher",
-  "version": "2.0.1",
+  "version": "2.0.2",
   "main": "main.js",
   "private": true,
   "scripts": {
