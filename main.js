@@ -18,8 +18,6 @@ handle('launcher-download',async()=>{if(job||child||launcherDownloading)throw Er
 handle('launcher-restart',async()=>{if(job||child||launcherDownloading)throw Error('Game or update active');if(!launcherReady)throw Error('Download a launcher update first');autoUpdater.quitAndInstall();return {}});
 
 handle('minimize',async()=>{win.minimize();return {}});handle('maximize',async()=>{if(win.isMaximized())win.unmaximize();else win.maximize();return {}});handle('close',async()=>{win.close();return {}});
-handle('news',async()=>{const r=await fetch('https://raw.githubusercontent.com/evelynrose20/Rose-Veil-Launcher/main/news.json',{signal:AbortSignal.timeout(10000)});if(!r.ok)throw Error('News unavailable');const data=await r.json();if(!Array.isArray(data))throw Error('Invalid news');return {items:data.slice(0,6).map(v=>({title:String(v.title||'Update').slice(0,120),category:String(v.category||'NEWS').slice(0,30),body:String(v.body||'').slice(0,500)}))}});
-
 handle('service-status',async()=>require('./service-status').serviceStatus());
 
 const {serviceBase}=require('./service-status'),presenceId=require('node:crypto').randomUUID();async function liveContent(){const base=await serviceBase();if(!base)throw Error('Live content not configured');const r=await fetch(base+'/v1/content',{signal:AbortSignal.timeout(6000),redirect:'error'});if(!r.ok)throw Error('Live content unavailable');const v=await r.json();const convert=x=>({title:String(x.title||'').slice(0,160),body:String(x.body||'').slice(0,500),image:typeof x.image==='string'&&x.image.startsWith('/assets/')&&/^[a-f0-9]{64}[.](png|jpg|webp)$/.test(x.image.slice(8))?base+x.image:null});return {news:(v.news||[]).slice(0,6).map(convert),banners:(v.banners||[]).slice(0,10).map(convert)}}
