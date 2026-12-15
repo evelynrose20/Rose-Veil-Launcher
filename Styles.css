@@ -158,3 +158,7 @@ button.accent{ background:linear-gradient(180deg,var(--accent1),#0000); border-c
   z-index: 50;
 }
 .setup-card h2{ margin:0; }
+
+/* Nocturne identity */
+:root{--bg:#100d17;--panel:#1a1523;--panel2:#241c30;--text:#eee5fc;--muted:#b4a5c3;--border:#453651;--primary1:#c4a47633;--primaryB:#b79a70;--accent1:#9c7bc433;--accentB:#70578d;--radius:12px}
+.titlebar{height:44px;background:#120e1b;flex-shrink:0}.title{font-size:14px;font-weight:650;letter-spacing:.24em;text-transform:uppercase;color:#e6d9f5}.app{grid-template-columns:minmax(270px,34%) minmax(0,1fr);gap:20px;padding:24px}.left{overflow:auto}.logo-wrap{height:245px;background:radial-gradient(ellipse at 50% 35%,#392b4b,#17121f 75%)}.logo{max-height:165px}.news-head h1{font-family:Georgia,serif;font-size:29px;font-weight:normal;color:#e4c79b}.news-card{background:#221a2e}.actions button.primary{background:linear-gradient(120deg,#d9bb88,#ae8c60);color:#201726;font-weight:700;font-size:17px;letter-spacing:.06em;padding:16px}.progress-bar{background:linear-gradient(90deg,#9878bf,#d8bc91)}.version-badge{color:#b9a6ce;background:#16101f}.win-btn:hover,button:hover{border-color:#a48bbb}button:disabled{opacity:.45;cursor:not-allowed}.app-version{color:#a091b3}.right{background:linear-gradient(150deg,#21192d,#171320)}
