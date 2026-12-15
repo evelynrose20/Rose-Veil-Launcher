@@ -1,18 +1,9 @@
-## Getting Started
+# Nocturne
 
-Welcome to the VS Code Java world. Here is a guideline to help you get started to write Java code in Visual Studio Code.
+Desktop game launcher for The Age of Dominion. Formerly Rose Veil Launcher; repository URL and installer app ID retained for compatibility.
 
-## Folder Structure
+## Development
 
-The workspace contains two folders by default, where:
+Run `npm ci` then `npm start`. Package with `npm run dist -- --win --publish never`.
 
-- `src`: the folder to maintain sources
-- `lib`: the folder to maintain dependencies
-
-Meanwhile, the compiled output files will be generated in the `bin` folder by default.
-
-> If you want to customize the folder structure, open `.vscode/settings.json` and update the related settings there.
-
-## Dependency Management
-
-The `JAVA PROJECTS` view allows you to manage your dependencies. More details can be found [here](https://github.com/microsoft/vscode-java-dependency#manage-dependencies).
+Version 2.0.0 rebrands the launcher, removes unrelated active game feeds and disables checksum bypass by default. The executable selection expects `The Age of Dominion.exe`; the public game package and release feed are not yet configured. The existing DLC patch implementation is not a full game installer and must not be used for Dominion releases. Full install/update/repair, public release assets and Windows QA remain pending.
