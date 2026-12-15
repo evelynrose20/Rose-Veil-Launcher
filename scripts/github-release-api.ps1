@@ -19,7 +19,16 @@ function Confirm-ReleaseAccess {
    $dir=Join-Path $env:LOCALAPPDATA 'NocturnePublishing'
    $file=Join-Path $dir 'release-token.dpapi'
    if (Test-Path -LiteralPath $file) {
-     try { $secure=Get-Content -LiteralPath $file -Raw | ConvertTo-SecureString; $ptr=[Runtime.InteropServices.Marshal]::SecureStringToBSTR($secure);try {$secret=[Runtime.InteropServices.Marshal]::PtrToStringBSTR($ptr)}finally{[Runtime.InteropServices.Marshal]::ZeroFreeBSTR($ptr)} } catch { throw "Saved token cannot be read. Remove $file and run again." }
+     try {
+       # Set-Content writes a trailing newline; DPAPI expects the hexadecimal blob alone.
+       $encrypted=[System.IO.File]::ReadAllText($file).Trim().Trim([char]0xFEFF).Trim()
+       if ($encrypted -notmatch '^[0-9a-fA-F]+$' -or ($encrypted.Length % 2) -ne 0) { throw 'Saved encrypted credential has an unexpected format.' }
+       $secure=ConvertTo-SecureString -String $encrypted -ErrorAction Stop
+       $ptr=[Runtime.InteropServices.Marshal]::SecureStringToBSTR($secure)
+       try { $secret=[Runtime.InteropServices.Marshal]::PtrToStringBSTR($ptr) } finally { [Runtime.InteropServices.Marshal]::ZeroFreeBSTR($ptr) }
+     } catch {
+       throw "Cannot decrypt the saved release token. The original file has been preserved. Run under the Windows account that saved it. Details: $($_.Exception.Message)"
+     }
    } else {
      Write-Host 'Use a fine-grained GitHub token with Contents: Read and write for Rose-Veil-Launcher.'
      Write-Host 'Create one at https://github.com/settings/personal-access-tokens/new'
@@ -34,7 +43,7 @@ function Confirm-ReleaseAccess {
  $repoInfo=Invoke-ReleaseApi GET ''
  # Some fine-grained credentials do not return a permissions object; creation still requires Contents write.
  if ($null -ne $repoInfo.permissions -and !$repoInfo.permissions.push) { throw 'Token lacks write access to Rose-Veil-Launcher.' }
- if ($saveToken) { New-Item -ItemType Directory -Path $dir -Force | Out-Null; $secure | ConvertFrom-SecureString | Set-Content -LiteralPath $file; Write-Host 'Token saved encrypted for your Windows account.' }
+ if ($saveToken) { New-Item -ItemType Directory -Path $dir -Force | Out-Null; $encrypted=ConvertFrom-SecureString -SecureString $secure; [System.IO.File]::WriteAllText($file,$encrypted,[System.Text.Encoding]::ASCII); Write-Host 'Token saved encrypted for your Windows account.' }
 }
 function Get-Release($Tag) { Invoke-ReleaseApi GET "releases/tags/$Tag" -AllowMissing }
 function Assert-NewTag($Tag) {
