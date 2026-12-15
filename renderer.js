@@ -86,25 +86,29 @@ api.progress(v=>{
 
 let service='unknown',serviceEndpoint='',checkingService=false;const labels={online:'Services online',maintenance:'Maintenance',unavailable:'Services unavailable',unconfigured:'Server not configured',unknown:'Status unknown'};async function checkService(){if(checkingService)return;checkingService=true;try{const r=await api.call('service-status');service=r.ok&&Object.hasOwn(labels,r.state)?r.state:'unknown';serviceEndpoint=r.endpoint||''}catch{service='unknown'}finally{checkingService=false;renderService()}}function renderService(){const el=$('service-status');el.dataset.state=service;$('service-label').textContent=labels[service];const warning=$('service-warning');warning.hidden=!['unavailable','maintenance'].includes(service);warning.textContent=service==='maintenance'?'Online services are undergoing maintenance. Local gameplay remains available.':'Online services could not be reached. Local gameplay remains available.';el.title=service==='unconfigured'?'Public HTTPS endpoint not configured.':(serviceEndpoint||'Service endpoint unavailable')+' · Click to refresh';if(state.installed&&!state.running&&!busy&&$('primary').textContent==='Play'&&['unavailable','maintenance'].includes(service))$('primary').textContent='Play offline'}$('service-status').onclick=checkService;checkService();setInterval(checkService,15000);
 
-let refreshingNews=false,hasLiveNews=false,promoEnd=0,promoClockOffset=0;
-function expirePromotion(){if(promoEnd&&Date.now()+promoClockOffset>=promoEnd){promoEnd=0;$('promotion').hidden=true;$('promotion').textContent='';$('live-art').hidden=true;$('live-art').removeAttribute('src')}}
+let refreshingNews=false,hasLiveNews=false,promoEnd=0,promoClockOffset=0,feed='events',feeds={events:[],notices:[],news:[]},currentArt=null;
+function renderFeed(){const wrap=$('news-list');wrap.replaceChildren();for(const item of feeds[feed]){if(item.end&&Date.now()+promoClockOffset>=item.end)continue;const a=document.createElement('article'),h=document.createElement('h3'),p=document.createElement('p');h.textContent=item.title;p.textContent=item.body;a.append(h,p);wrap.append(a)}if(!wrap.children.length)newsMessage('No '+feed+' at this time.');for(const b of document.querySelectorAll('[data-feed]'))b.setAttribute('aria-pressed',String(b.dataset.feed===feed))}
+for(const b of document.querySelectorAll('[data-feed]'))b.onclick=()=>{feed=b.dataset.feed;renderFeed()};
+function updatePromoTime(){const el=$('promotion-time');el.hidden=!promoEnd;if(promoEnd){const mins=Math.max(0,Math.ceil((promoEnd-Date.now()-promoClockOffset)/60000));el.textContent='Remaining '+Math.floor(mins/1440)+'d '+Math.floor(mins%1440/60)+'h '+mins%60+'m'}}
+function expirePromotion(){if(promoEnd&&Date.now()+promoClockOffset>=promoEnd){promoEnd=0;currentArt=null;$('news-feature').hidden=true;$('news-feature-art').hidden=true;$('news-feature-art').removeAttribute('src');$('promotion-time').hidden=true;$('promotion').hidden=true;$('promotion').textContent='';$('live-art').hidden=true;$('live-art').removeAttribute('src')}}
 function newsMessage(message){const p=document.createElement('p');p.textContent=message;$('news-list').replaceChildren(p)}
 async function liveRefresh(){
  if(refreshingNews)return;
  refreshingNews=true;$('refresh-news').disabled=true;
  try{
   const v=await api.call('live-content');if(!v.ok)throw Error(v.error||'Live news unavailable');
-  const wrap=$('news-list');wrap.replaceChildren();
-  for(const item of v.news){const a=document.createElement('article'),h=document.createElement('h3'),p=document.createElement('p');h.textContent=item.title;p.textContent=item.body;a.append(h,p);wrap.append(a)}
-  if(!v.news.length)newsMessage('No news at this time.');
-  hasLiveNews=true;
-  const promo=$('promotion');promoClockOffset=Number.isFinite(v.serverTime)?v.serverTime-Date.now():0;promoEnd=v.banners[0]?.end||0;promo.hidden=!v.banners.length;promo.textContent=v.banners[0]?.title||'';$('live-art').hidden=true;$('live-art').removeAttribute('src');
-  const art=v.banners.length?await api.call('artwork'):{ok:true,image:null};if(art.ok){$('live-art').hidden=!art.image;if(art.image)$('live-art').src=art.image}else{$('live-art').hidden=true;$('live-art').removeAttribute('src')}
+  feeds={events:v.events||[],notices:v.mail||[],news:v.news||[]};hasLiveNews=true;
+  promoClockOffset=Number.isFinite(v.serverTime)?v.serverTime-Date.now():0;renderFeed();
+  const banner=v.banners[0],promo=$('promotion');promoEnd=banner?.end||0;promo.hidden=!banner;promo.textContent=banner?.title||'';
+  $('news-feature').hidden=!banner;$('news-feature-title').textContent=banner?.title||'';$('news-feature-copy').textContent=banner?.body||'';
+  if(!banner?.image){currentArt=null;for(const id of ['live-art','news-feature-art']){$(id).hidden=true;$(id).removeAttribute('src')}}
+  else if(currentArt!==banner.image){const art=await api.call('artwork');if(art.ok&&art.image){currentArt=banner.image;for(const id of ['live-art','news-feature-art']){$(id).src=art.image;$(id).hidden=false}}else{currentArt=null;for(const id of ['live-art','news-feature-art']){$(id).hidden=true;$(id).removeAttribute('src')}}}
+  updatePromoTime();
  expirePromotion();
  }catch{expirePromotion();if(!hasLiveNews)newsMessage('News is temporarily unavailable.');}
  finally{refreshingNews=false;$('refresh-news').disabled=false}
 }
 async function heartbeat(){try{await api.call('presence')}catch{}}
-$('refresh-news').onclick=liveRefresh;liveRefresh();heartbeat();setInterval(liveRefresh,10000);setInterval(expirePromotion,1000);window.addEventListener('focus',liveRefresh);setInterval(heartbeat,45000);
+$('refresh-news').onclick=liveRefresh;liveRefresh();heartbeat();setInterval(liveRefresh,10000);setInterval(()=>{expirePromotion();updatePromoTime();if(hasLiveNews&&feeds[feed].some(x=>x.end&&Date.now()+promoClockOffset>=x.end)){feeds[feed]=feeds[feed].filter(x=>!x.end||Date.now()+promoClockOffset<x.end);renderFeed()}},1000);window.addEventListener('focus',liveRefresh);setInterval(heartbeat,45000);
 
 refresh().catch(()=>{}).finally(scanUpdates);setInterval(()=>{if(!busy)refresh().catch(()=>{})},3000);setInterval(scanUpdates,CHECK_INTERVAL);window.addEventListener('focus',()=>{if(Date.now()-Math.min(lastGameCheck,lastLauncherCheck)>15000)scanUpdates()});
