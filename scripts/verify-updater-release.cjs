@@ -1,0 +1,14 @@
+const fs=require('node:fs'),path=require('node:path'),crypto=require('node:crypto');
+const version=require('../package.json').version;
+const dir=process.argv[2]||'dist',name='Nocturne-Setup-'+version+'.exe';
+const meta=fs.readFileSync(path.join(dir,'latest.yml'),'utf8');
+const scalar=s=>s.trim().replace(/^['"]|['"]$/g,'');
+const entries=[...meta.matchAll(/^\s*(?:-\s*)?(?:url|path):\s*(.+)$/gm)].map(m=>scalar(m[1]));
+if(!entries.length||entries.some(v=>v!==name))throw Error('Updater metadata does not match installer '+name+': '+entries.join(', '));
+if(scalar(meta.match(/^version:\s*(.+)$/m)?.[1]||'')!==version)throw Error('Updater version mismatch');
+const installer=path.join(dir,name);
+if(!fs.existsSync(installer)||!fs.existsSync(installer+'.blockmap'))throw Error('Missing installer or blockmap: '+name);
+const expected=scalar(meta.match(/^sha512:\s*(.+)$/m)?.[1]||'');
+const actual=crypto.createHash('sha512').update(fs.readFileSync(installer)).digest('base64');
+if(expected!==actual)throw Error('Installer hash mismatch');
+console.log('Verified updater metadata, installer and blockmap: '+name);

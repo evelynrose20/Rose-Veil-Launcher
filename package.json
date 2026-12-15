@@ -1,6 +1,6 @@
 {
   "name": "nocturne-launcher",
-  "version": "2.0.6",
+  "version": "2.0.7",
   "main": "main.js",
   "private": true,
   "scripts": {
@@ -38,6 +38,7 @@
       "services.json",
       "service-status.js",
       "launcher-update-state.js"
-    ]
+    ],
+    "artifactName": "Nocturne-Setup-${version}.${ext}"
   }
 }
