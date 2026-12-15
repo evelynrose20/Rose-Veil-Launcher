@@ -2,15 +2,15 @@
 <html>
 <head>
   <meta charset="utf-8" />
-  <title>Rose Veil Launcher</title>
+  <title>Nocturne</title>
   <meta http-equiv="Content-Security-Policy"
         content="default-src 'self'; img-src 'self' file: data:; style-src 'self' 'unsafe-inline'; script-src 'self';">
-  <link rel="stylesheet" href="styles.css" />
+  <link rel="stylesheet" href="Styles.css" />
 </head>
 <body>
   <!-- Titlebar -->
   <div class="titlebar" style="-webkit-app-region: drag;">
-    <div class="title" id="titleText">Rose Veil Launcher</div>
+    <div class="title" id="titleText">Nocturne</div>
     <div class="window-controls" style="-webkit-app-region: no-drag;">
       <button id="btnMin" class="win-btn" aria-label="Minimize">—</button>
       <button id="btnClose" class="win-btn close" aria-label="Close">×</button>
@@ -38,13 +38,11 @@
   <div class="app">
     <div class="left">
       <div class="logo-wrap">
-        <img id="logoImg" class="logo" alt="Game Logo" />
+        <img id="logoImg" class="logo" alt="Nocturne Logo" />
         <div id="patchBadge" class="version-badge">Patch: …</div>
       </div>
 
-<div class="mods-block">
-  <button id="btnOpenMods" class="ghost">Open Mods Folder</button>
-</div>
+
 
 
       <div class="actions">
@@ -52,7 +50,7 @@
 
         <div class="patch-block">
           <div class="row">
-            <button id="btnPatch" class="accent">Patch Game</button>
+            <button id="btnPatch" class="accent">Update Game</button>
             <button id="btnVerify" class="ghost">Verify Files</button>
             <div id="patchPhase" class="muted"></div>
           </div>
@@ -63,15 +61,12 @@
           </div>
         </div>
 
-        <div class="nsfw-controls">
-          <button id="btnNsfwToggle" class="ghost" data-state="enabled">Disable NSFW</button>
-          <button id="btnNsfwUninstall" class="danger">Uninstall NSFW</button>
-        </div>
+        
       </div>
     </div>
 
     <div class="right">
-      <div class="news-head"><h1>News</h1></div>
+      <div class="news-head"><h1>The Age of Dominion</h1></div>
       <div id="newsList" class="news-list"></div>
     </div>
   </div>
