@@ -1,0 +1,3 @@
+const test=require('node:test'),assert=require('node:assert/strict'),{serviceStatus,serviceBase}=require('../service-status');
+test('preserves public API prefix for every live service request',async()=>{assert.equal(await serviceBase(),'https://api.rosefires.com/dominion');const r=await serviceStatus({fetcher:async url=>{assert.equal(url,'https://api.rosefires.com/dominion/health');return {ok:true,json:async()=>({service:'dominion-live',status:'ok',revision:0,serverTime:Date.now()})}}});assert.equal(r.state,'online')});
+test('unrelated API health response is not a successful Dominion connection',async()=>{const r=await serviceStatus({fetcher:async()=>({ok:true,json:async()=>({status:'ok'})})});assert.equal(r.state,'unavailable')});
