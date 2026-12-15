@@ -1,4 +1,16 @@
+function gameStatus({state,gameChecking,gameError,unavailable,lastGameCheck,busy,operationMessage}){
+ if(busy)return operationMessage||'Working…';
+ if(state.running)return 'Game running';
+ if(gameChecking)return 'Checking game release…';
+ if(gameError)return gameError;
+ if(operationMessage)return operationMessage;
+ if(state.available&&state.available!==state.installed)return state.installed?'Game update available':'Ready to install';
+ if(state.installed&&state.available===state.installed)return 'Ready to play';
+ if(unavailable)return state.installed?'Installed game ready — release feed unavailable':'Awaiting first public release';
+ return lastGameCheck?(state.installed?'Ready to play':'No release available'):'Checking game release…';
+}
 const $=id=>document.getElementById(id);
+let operationMessage='';
 let state={},busy=false,action='',unavailable=false,gameChecking=false,launcherChecking=false,launcherInfo={},lastGameCheck=0,lastLauncherCheck=0,gameError='',launcherError='';
 const panel=$('panel'),CHECK_INTERVAL=60000;
 function draw(){
@@ -15,6 +27,7 @@ function draw(){
  $('pause').hidden=!transferring;
  $('state-dot').classList.toggle('ready',!!state.installed||!!state.available);
  $('game-check-status').textContent=gameChecking?'Checking game updates…':gameError?gameError:state.available?(update?(state.installed?'Game update available: ':'Available: ')+state.available:'Game is up to date'):unavailable?'Awaiting first public release':lastGameCheck?'No release available':'Checking for game updates…';
+ $('message').textContent=gameStatus({state,gameChecking,gameError,unavailable,lastGameCheck,busy,operationMessage});
  const ready=!!launcherInfo.ready, available=!!launcherInfo.available;
  $('launcher-update-status').textContent=action==='launcher-download'?'Downloading launcher update…':ready?'Update ready — restart to install':launcherChecking?'Checking for updates…':launcherError?launcherError:available?'Version '+(launcherInfo.version||'new')+' available':launcherInfo.development?'Development build — updater inactive':lastLauncherCheck?'Up to date · checked '+(launcherInfo.version||state.launcher):'Checking for updates…';
  document.querySelector('.launcher-update-bar').dataset.update=available||ready?'available':'idle';
@@ -26,7 +39,7 @@ function draw(){
 async function refresh(){const r=await api.call('status');if(r.ok)state=r;draw()}
 async function checkGame(){
  if(gameChecking||busy)return;
- gameChecking=true;gameError='';draw();
+ gameChecking=true;gameError='';operationMessage='';draw();
  try{const r=await api.call('check');unavailable=!r.ok&&/HTTP 404/.test(r.error||'');if(r.ok){state=r;unavailable=false}else if(!unavailable)gameError='Game update check failed: '+(r.error||'Unknown error');else state.available=null}
  catch(e){gameError='Game update check failed: '+e.message}
  finally{lastGameCheck=Date.now();gameChecking=false;draw()}
@@ -41,15 +54,16 @@ async function checkLauncherUpdate(){
 function scanUpdates(){if(busy)return;checkGame();checkLauncherUpdate()}
 async function run(name){
  if(busy)return;
- busy=true;action=name;if(name==='launcher-download')launcherError='';draw();
+ busy=true;action=name;operationMessage='';if(name==='launcher-download')launcherError='';draw();
  if(['install','verify','launcher-download'].includes(name))$('transfer').hidden=false;
  try{
  const r=await api.call(name);
  if(!r.ok)throw Error(r.error||'Operation failed');
  if(name==='launcher-download'){launcherInfo={...launcherInfo,...r};$('message').textContent=r.ready?'Launcher update ready':r.available?'Launcher download complete':'Launcher is up to date'}
  else $('message').textContent=name==='play'?'Game launched':'Ready';
+ operationMessage=name.startsWith('launcher-')?'':$('message').textContent==='Ready'?'':$('message').textContent;
  $('settings-status').textContent=$('message').textContent;
- }catch(e){$('message').textContent=e.message;$('settings-status').textContent=e.message;if(name.startsWith('launcher-'))launcherError=e.message}
+ }catch(e){operationMessage=e.message;$('message').textContent=e.message;$('settings-status').textContent=e.message;if(name.startsWith('launcher-'))launcherError=e.message}
  finally{busy=false;action='';$('transfer').hidden=true;await refresh().catch(()=>draw())}
 }
 for(const id of ['choose','folder','verify'])$(id).onclick=()=>run(id);
@@ -64,7 +78,7 @@ $('primary').onclick=()=>run(!state.installed||state.available&&state.available!
 api.progress(v=>{
  if(v.launcherError)launcherError=v.launcherError;
  if(v.launcherReady)launcherInfo={...launcherInfo,available:true,ready:true};
- $('message').textContent=v.phase+(v.file?' · '+v.file:'');
+ if(!v.launcherError&&!v.launcherReady&&!v.launcherTransfer){operationMessage=v.phase+(v.file?' · '+v.file:'');$('message').textContent=operationMessage;}
  if(v.total){$('transfer').hidden=false;$('progress').value=Math.min(100,100*v.done/v.total)}
  $('speed').textContent=v.speed?(v.speed/1048576).toFixed(2)+' MiB/s · '+Math.max(0,Math.ceil((v.total-v.done)/v.speed))+'s remaining':'';
  draw();
