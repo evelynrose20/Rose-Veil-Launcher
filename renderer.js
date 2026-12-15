@@ -86,7 +86,8 @@ api.progress(v=>{
 
 let service='unknown',serviceEndpoint='',checkingService=false;const labels={online:'Services online',maintenance:'Maintenance',unavailable:'Services unavailable',unconfigured:'Server not configured',unknown:'Status unknown'};async function checkService(){if(checkingService)return;checkingService=true;try{const r=await api.call('service-status');service=r.ok&&Object.hasOwn(labels,r.state)?r.state:'unknown';serviceEndpoint=r.endpoint||''}catch{service='unknown'}finally{checkingService=false;renderService()}}function renderService(){const el=$('service-status');el.dataset.state=service;$('service-label').textContent=labels[service];const warning=$('service-warning');warning.hidden=!['unavailable','maintenance'].includes(service);warning.textContent=service==='maintenance'?'Online services are undergoing maintenance. Local gameplay remains available.':'Online services could not be reached. Local gameplay remains available.';el.title=service==='unconfigured'?'Public HTTPS endpoint not configured.':(serviceEndpoint||'Service endpoint unavailable')+' · Click to refresh';if(state.installed&&!state.running&&!busy&&$('primary').textContent==='Play'&&['unavailable','maintenance'].includes(service))$('primary').textContent='Play offline'}$('service-status').onclick=checkService;checkService();setInterval(checkService,15000);
 
-let refreshingNews=false,hasLiveNews=false;
+let refreshingNews=false,hasLiveNews=false,promoEnd=0,promoClockOffset=0;
+function expirePromotion(){if(promoEnd&&Date.now()+promoClockOffset>=promoEnd){promoEnd=0;$('promotion').hidden=true;$('promotion').textContent='';$('live-art').hidden=true;$('live-art').removeAttribute('src')}}
 function newsMessage(message){const p=document.createElement('p');p.textContent=message;$('news-list').replaceChildren(p)}
 async function liveRefresh(){
  if(refreshingNews)return;
@@ -97,12 +98,13 @@ async function liveRefresh(){
   for(const item of v.news){const a=document.createElement('article'),h=document.createElement('h3'),p=document.createElement('p');h.textContent=item.title;p.textContent=item.body;a.append(h,p);wrap.append(a)}
   if(!v.news.length)newsMessage('No news at this time.');
   hasLiveNews=true;
-  const promo=$('promotion');promo.hidden=!v.banners.length;promo.textContent=v.banners[0]?.title||'';
-  const art=await api.call('artwork');if(art.ok){$('live-art').hidden=!art.image;if(art.image)$('live-art').src=art.image}else{$('live-art').hidden=true;$('live-art').removeAttribute('src')}
- }catch{if(!hasLiveNews)newsMessage('News is temporarily unavailable.');}
+  const promo=$('promotion');promoClockOffset=Number.isFinite(v.serverTime)?v.serverTime-Date.now():0;promoEnd=v.banners[0]?.end||0;promo.hidden=!v.banners.length;promo.textContent=v.banners[0]?.title||'';$('live-art').hidden=true;$('live-art').removeAttribute('src');
+  const art=v.banners.length?await api.call('artwork'):{ok:true,image:null};if(art.ok){$('live-art').hidden=!art.image;if(art.image)$('live-art').src=art.image}else{$('live-art').hidden=true;$('live-art').removeAttribute('src')}
+ expirePromotion();
+ }catch{expirePromotion();if(!hasLiveNews)newsMessage('News is temporarily unavailable.');}
  finally{refreshingNews=false;$('refresh-news').disabled=false}
 }
 async function heartbeat(){try{await api.call('presence')}catch{}}
-$('refresh-news').onclick=liveRefresh;liveRefresh();heartbeat();setInterval(liveRefresh,60000);setInterval(heartbeat,45000);
+$('refresh-news').onclick=liveRefresh;liveRefresh();heartbeat();setInterval(liveRefresh,10000);setInterval(expirePromotion,1000);window.addEventListener('focus',liveRefresh);setInterval(heartbeat,45000);
 
 refresh().catch(()=>{}).finally(scanUpdates);setInterval(()=>{if(!busy)refresh().catch(()=>{})},3000);setInterval(scanUpdates,CHECK_INTERVAL);window.addEventListener('focus',()=>{if(Date.now()-Math.min(lastGameCheck,lastLauncherCheck)>15000)scanUpdates()});
