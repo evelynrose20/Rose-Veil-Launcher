@@ -1,4 +1,4 @@
-// main.js — Rose Veil Launcher (cleaned)
+// main.js — Nocturne (cleaned)
 const { app, BrowserWindow, ipcMain, dialog, net, shell, crashReporter } = require('electron');
 const { autoUpdater } = require('electron-updater');
 const path = require('path');
@@ -29,9 +29,9 @@ function deepMerge(a, b) {
 }
 
 const DEFAULTS = {
-  appTitle: "Rose Veil Launcher",
-  logoPath: "assets/logo.png",
-  exe: { name: "MyGame.exe", sha256Whitelist: [] },
+  appTitle: "Nocturne",
+  logoPath: "assets/nocturne.svg",
+  exe: { name: "The Age of Dominion.exe", sha256Whitelist: [] },
   news: { url: "", timeoutMs: 12000 },
   patch: { manifestUrl: "", destSubdir: "DLC/nsfw" },
   launcher: { updateManifestUrl: "" },
@@ -51,7 +51,7 @@ function loadJsonSafe(p) {
 function loadSettings() {
   const appDir = path.dirname(__filename);
   const distCfg = loadJsonSafe(path.join(appDir, 'roseveil.settings.json')) || {};
-  const localCfg = loadJsonSafe(path.join(app.getPath('userData'), 'roseveil.local.json')) || {};
+  const localCfg = loadJsonSafe(path.join(app.getPath('userData'), 'nocturne.local.json')) || {};
   return deepMerge(deepMerge(DEFAULTS, distCfg), localCfg);
 }
 
@@ -103,7 +103,7 @@ function createWindow() {
       preload: path.join(__dirname, 'preload.js'),
       contextIsolation: true,
       nodeIntegration: false,
-      devTools: true
+      devTools: !app.isPackaged
     }
   });
   win.loadFile('index.html');
@@ -438,7 +438,7 @@ ipcMain.handle('news:fetch', async () => {
     const bodyBuf = await new Promise((resolve, reject) => {
       const req = net.request(url);
       if (cache.etag) req.setHeader('If-None-Match', cache.etag);
-      req.setHeader('User-Agent', 'RoseVeilLauncher/1.0');
+      req.setHeader('User-Agent', 'Nocturne/2.0');
       req.setHeader('Accept', 'application/json');
 
       const chunks = []; let status = 0; let etag = null;
