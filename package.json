@@ -34,7 +34,9 @@
       "assets/**/*",
       "roseveil.settings.json",
       "package.json",
-      "game-manager.js"
+      "game-manager.js",
+      "services.json",
+      "service-status.js"
     ]
   }
 }
