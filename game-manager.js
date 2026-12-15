@@ -1,4 +1,6 @@
-const fs=require('node:fs/promises'),path=require('node:path'),crypto=require('node:crypto'),{createReadStream,createWriteStream}=require('node:fs'),{pipeline}=require('node:stream/promises'),{Readable,Transform}=require('node:stream');
+// Game archives are opaque files: Electron's patched fs interprets .asar paths.
+const disk=process.versions.electron?require('original-fs'):require('node:fs');
+const fs=disk.promises,path=require('node:path'),crypto=require('node:crypto'),{createReadStream,createWriteStream}=disk,{pipeline}=require('node:stream/promises'),{Readable,Transform}=require('node:stream');
 const REPO='evelynrose20/Rose-Veil-Launcher',BASE='https://github.com/'+REPO+'/releases/download/',FEED=BASE+'dominion-current/dominion-manifest.json';
 const validPath=p=>typeof p==='string'&&p.length<=220&&p.split('/').every(s=>/^[a-zA-Z0-9_. -]+$/.test(s)&&s!=='.'&&s!=='..'&&!/[. ]$/.test(s)&&!/^(con|prn|aux|nul|com[1-9]|lpt[1-9])(?:\.|$)/i.test(s));
 const hash=async p=>{const h=crypto.createHash('sha256');for await(const b of createReadStream(p))h.update(b);return h.digest('hex')};
